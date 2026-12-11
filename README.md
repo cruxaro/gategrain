@@ -2,6 +2,10 @@
 
 Gategrain audits ticket scans arriving at a venue from scanners that may go offline. The browser console shows each scan’s event time, the service’s receipt time, its effect on the watermark, and the resulting window revision. Reviewers can inspect earlier totals, count a held scan, void a mistaken scan, or export the journal at a specific receipt.
 
+![Desktop console showing event-time windows, a revision timeline, and the receipt log](docs/desktop-audit.png)
+
+[View the narrow layout](docs/narrow-audit.png).
+
 ## Run locally
 
 Requires Node.js 24 or newer. The app uses Node’s built-in SQLite and has no runtime packages to install.
