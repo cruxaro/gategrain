@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtempSync, rmSync} from 'node:fs';
+import {chmodSync, existsSync, lstatSync, mkdtempSync, rmSync, symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -51,4 +51,19 @@ test('loopback API ingests scanner batches atomically and binds JSON exports to 
   assert.equal(journal.through, 2);
   assert.equal(journal.journal.length, 2);
   assert.equal((await fetch(base + '/api/view?through=4')).status, 404);
+});
+
+test('startup refuses public workspace permissions and linked ledger files without modifying them', (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), 'gategrain-permissions-'));
+  t.after(() => rmSync(workspace, {recursive: true, force: true}));
+  const database = join(workspace, 'ledger.sqlite');
+  chmodSync(workspace, 0o755);
+  assert.throws(() => startServer({workspace, port: 0}), /private permissions/);
+  assert.equal(lstatSync(workspace).mode & 0o777, 0o755);
+  assert.equal(existsSync(database), false);
+  chmodSync(workspace, 0o700);
+  symlinkSync(join(workspace, 'absent-target'), database);
+  assert.throws(() => startServer({workspace, port: 0}), /ordinary, unlinked files/);
+  assert.equal(lstatSync(database).isSymbolicLink(), true);
+  assert.equal(existsSync(join(workspace, 'absent-target')), false);
 });

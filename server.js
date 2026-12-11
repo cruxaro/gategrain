@@ -1,5 +1,5 @@
 import {createServer} from 'node:http';
-import {mkdirSync, readFileSync} from 'node:fs';
+import {lstatSync, mkdirSync, readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {Ledger} from './lib/ledger.js';
@@ -84,9 +84,26 @@ function assertLocal(request, host) {
   }
 }
 
+function privateLedgerPath(workspace) {
+  const directoryPath = resolve(workspace);
+  mkdirSync(directoryPath, {recursive: true, mode: 0o700});
+  const uid = process.getuid();
+  const directory = lstatSync(directoryPath);
+  if (!directory.isDirectory() || directory.uid !== uid || (directory.mode & 0o077) !== 0) {
+    throw new Error('Use a real workspace directory you own with private permissions (mode 0700).');
+  }
+  const path = resolve(directoryPath, 'ledger.sqlite');
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const file = lstatSync(path + suffix, {throwIfNoEntry: false});
+    if (file && (!file.isFile() || file.uid !== uid || file.nlink !== 1)) {
+      throw new Error('The workspace ledger and SQLite sidecars must be ordinary, unlinked files owned by this user.');
+    }
+  }
+  return path;
+}
+
 export function startServer({workspace, port = 8084, policy, clock = () => new Date().toISOString()} = {}) {
-  mkdirSync(workspace, {recursive: true, mode: 0o700});
-  const ledger = new Ledger(resolve(workspace, 'ledger.sqlite'), policy);
+  const ledger = new Ledger(privateLedgerPath(workspace), policy);
   let server;
   try {
     server = createServer({requestTimeout: 15_000, headersTimeout: 8_000}, async (request, response) => {

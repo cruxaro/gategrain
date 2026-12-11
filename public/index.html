@@ -25,8 +25,8 @@
         <p>Follow venue scans from arrival to corrected window totals.</p>
       </div>
       <div class="actions">
-        <button id="open-watermark" type="button">Advance watermark</button>
-        <button id="open-import" class="primary" type="button">Ingest scans</button>
+        <button id="open-watermark" type="button" disabled>Advance watermark</button>
+        <button id="open-import" class="primary" type="button" disabled>Ingest scans</button>
       </div>
     </section>
     <p class="notice" id="notice" role="status" hidden></p>
@@ -50,10 +50,10 @@
       <div><h2 id="replay-title">Ledger position</h2><p id="replay-status">Following live receipts</p></div>
       <div class="scrubber">
         <span aria-hidden="true">0</span>
-        <input id="replay-range" type="range" aria-label="Replay through receipt" min="0" max="0" value="0">
+        <input id="replay-range" type="range" aria-label="Replay through receipt" min="0" max="0" value="0" disabled>
         <span id="replay-max" aria-hidden="true">0</span>
       </div>
-      <div class="replay-actions"><button id="previous" type="button" aria-label="Previous receipt">−1</button><button id="next" type="button" aria-label="Next receipt">+1</button><button id="live" type="button">Follow live</button></div>
+      <div class="replay-actions"><button id="previous" type="button" aria-label="Previous receipt" disabled>−1</button><button id="next" type="button" aria-label="Next receipt" disabled>+1</button><button id="live" type="button" disabled>Follow live</button></div>
     </section>
 
     <section class="windows-panel" aria-labelledby="windows-title">

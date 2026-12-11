@@ -37,8 +37,23 @@ test('desktop audits a gate outage, compares revisions, exports a pinned receipt
   await page.screenshot({path: info.outputPath('desktop-audit.png')});
 
   const scrubber = page.getByRole('slider', {name: 'Replay through receipt'});
-  await scrubber.focus();
-  await page.keyboard.press('Home');
+  let resumeReplay;
+  const pause = new Promise((resolve) => { resumeReplay = resolve; });
+  const replayZero = /\/api\/view\?through=0(?:&|$)/;
+  await page.route(replayZero, async (route) => {
+    await pause;
+    await route.continue();
+  });
+  try {
+    await scrubber.focus();
+    await page.keyboard.press('Home');
+    await expect(page.getByText('Live · 14 receipts')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Ingest scans'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: 'Advance watermark'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: 'Void scan east E-303'})).toBeDisabled();
+  } finally {
+    resumeReplay();
+  }
   await expect(page.getByText('Replay · 0 of 14 receipts')).toBeVisible();
   for (let seq = 1; seq <= 4; seq++) {
     await page.getByRole('button', {name: 'Next receipt'}).click();

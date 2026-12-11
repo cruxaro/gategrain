@@ -85,6 +85,11 @@ function connected() {
 
 function setPosition(position) {
   through = position;
+  if (through !== null) {
+    $('#open-import').disabled = true;
+    $('#open-watermark').disabled = true;
+    for (const button of $('#audit').querySelectorAll('button')) button.disabled = true;
+  }
   options = {window: options.window ?? null};
   void refresh(true);
 }
@@ -219,12 +224,14 @@ function renderAudit() {
 }
 
 function openDialog(id) {
+  if (!data || through !== null) return;
   const dlg = $(id);
   dlg.querySelector('.form-error').textContent = '';
   dlg.showModal();
 }
 
 function openCorrection(item, label) {
+  if (through !== null) return;
   correction = {gate: item.gate, id: item.id, action: label === 'Void' ? 'void' : 'count', expectedReceipt: item.seq};
   $('#correction-description').textContent = `${label} ${item.gate} / ${item.id} (${item.direction} at ${item.eventAt}). The original receipt and past totals remain in history.`;
   $('#correction-reason').value = '';
@@ -235,6 +242,7 @@ function openCorrection(item, label) {
 function submit(formId, route, payload, summary) {
   $(formId).addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!data || through !== null) return;
     const form = event.currentTarget;
     const button = form.querySelector('button[type="submit"]');
     const errorField = form.querySelector('.form-error');
@@ -245,9 +253,10 @@ function submit(formId, route, payload, summary) {
       form.closest('dialog').close();
       form.reset();
       announce(summary(result));
-      through = null;
-      options.auditBefore = null;
-      options.historyBefore = null;
+      if (through === null) {
+        options.auditBefore = null;
+        options.historyBefore = null;
+      }
       await refresh(true);
     } catch (error) {
       errorField.textContent = error.message;
@@ -294,6 +303,7 @@ submit('#import-form', '/api/ingest', scanPayload, batchSummary);
 submit('#watermark-form', '/api/watermark', () => ({at: $('#watermark-at').value.trim(), reason: $('#watermark-reason').value}), () => 'Watermark advanced.');
 submit('#correction-form', '/api/correction', () => ({...correction, reason: $('#correction-reason').value}), () => 'Correction recorded.');
 $('#run-demo').addEventListener('click', async (event) => {
+  if (through !== null || data?.head !== 0) return;
   const button = event.currentTarget;
   button.disabled = true;
   try {

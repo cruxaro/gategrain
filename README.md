@@ -8,7 +8,7 @@ Gategrain audits ticket scans arriving at a venue from scanners that may go offl
 
 ## Run locally
 
-Requires Node.js 24 or newer. The app uses Node’s built-in SQLite and has no runtime packages to install.
+Requires Node.js 24 or newer on macOS or Linux. The app uses Node’s built-in SQLite and has no runtime packages to install.
 
 ```sh
 git clone https://github.com/orivstelq/gategrain.git
@@ -17,6 +17,8 @@ npm start
 ```
 
 Open [127.0.0.1:8084](http://127.0.0.1:8084). The server listens only on that loopback address. Use `GATEGRAIN_WORKSPACE=/path/to/workspace` to choose a different data directory, or `GATEGRAIN_PORT=8085` to change the port. The default workspace is `var` inside the current directory. A new workspace uses the `revise` policy. Set `GATEGRAIN_LATE_POLICY=hold` before creating a workspace to send every closed-window scan to review. The stored policy remains fixed for that workspace.
+
+An existing workspace must be a real directory owned by the account running Gategrain with private permissions such as mode `0700`. Gategrain applies those permissions when it creates a workspace.
 
 The source distribution can also be packed with `npm pack`, extracted, and run with `node package/server.js`.
 
