@@ -53,10 +53,17 @@ async function refresh(force = false) {
   if (through !== null) query.set('through', through);
   for (const [key, value] of Object.entries(options)) if (value !== null) query.set(key, value);
   try {
+    if (!force && data) {
+      const {head} = await request('/api/head');
+      if (latest !== serial) return;
+      if (head === data.head) {
+        connected();
+        return;
+      }
+    }
     const next = await request(`/api/view?${query}`);
     if (latest !== serial) return;
-    $('.connection').classList.remove('offline');
-    $('#connection').textContent = 'Local workspace';
+    connected();
     if (force || data?.head !== next.head) {
       data = next;
       render();
@@ -71,9 +78,14 @@ async function refresh(force = false) {
   }
 }
 
+function connected() {
+  $('.connection').classList.remove('offline');
+  $('#connection').textContent = 'Local workspace';
+}
+
 function setPosition(position) {
   through = position;
-  options = {};
+  options = {window: options.window ?? null};
   void refresh(true);
 }
 

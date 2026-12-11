@@ -37,7 +37,8 @@ export function reference({config, journal}) {
         } else {
           status = closed ? 'late revision' : time < highest ? 'out of order' : 'counted';
           highest = Math.max(highest, time);
-          watermark = Math.max(watermark, highest - config.lagMs);
+          const allowedProgress = Math.min(Date.parse(item.processingAt), highest - config.lagMs);
+          watermark = Math.max(watermark, allowedProgress);
           createdWindows.add(start);
         }
         scans.set(identity, {scan, start, state: hold ? 'held' : 'counted'});

@@ -45,6 +45,7 @@ test('loopback API ingests scanner batches atomically and binds JSON exports to 
   const journal = await exported.json();
   assert.match(exported.headers.get('content-disposition'), /attachment/);
   assert.equal(historical.head, 3);
+  assert.deepEqual(await fetch(base + '/api/head').then((response) => response.json()), {head: 3});
   assert.equal(historical.selected.net, 1);
   assert.equal(historical.hash, journal.hash);
   assert.equal(journal.through, 2);

@@ -96,6 +96,9 @@ export function startServer({workspace, port = 8084, policy, clock = () => new D
         const url = new URL(request.url, `http://${host}`);
         if (url.host !== host) throw new DomainError('Invalid request target.', 403);
         const route = url.pathname;
+        if (request.method === 'GET' && route === '/api/head') {
+          return reply(response, 200, {head: ledger.headSequence()});
+        }
         if (request.method === 'GET' && route === '/api/view') {
           const options = query(url);
           return reply(response, 200, ledger.view(options.through, options));

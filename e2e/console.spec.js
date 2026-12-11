@@ -78,6 +78,18 @@ test('desktop audits a gate outage, compares revisions, exports a pinned receipt
   await watermark.getByRole('button', {name: 'Advance', exact: true}).click();
   await expect(page.getByText('Live · 18 receipts')).toBeVisible();
   await expect(page.locator('#watermark-value')).toHaveText('20:21:00');
+
+  await page.getByRole('button', {name: 'Previous receipt'}).click();
+  await expect(page.getByText('Replay · 17 of 18 receipts')).toBeVisible();
+  const response = await page.request.post(address + '/api/ingest', {
+    headers: {'X-Gategrain-Client': '1'},
+    data: [{...offline, id: 'E-412', eventAt: '2026-06-20T20:22:00.000Z'}],
+  });
+  expect(response.status()).toBe(201);
+  await expect(page.getByText('Replay · 17 of 19 receipts')).toBeVisible();
+  await expect(page.getByRole('link', {name: 'Export JSON'})).toHaveAttribute('href', '/api/export?through=17');
+  await page.getByRole('button', {name: 'Follow live'}).click();
+  await expect(page.getByText('Live · 19 receipts')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

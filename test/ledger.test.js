@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
-import {Ledger} from '../lib/ledger.js';
+import {Ledger, MAX_RECEIPTS} from '../lib/ledger.js';
 import {DEMO} from '../lib/demo.js';
 import {reference} from './reference.js';
 
@@ -87,6 +87,27 @@ test('hold policy audits an offline gate, isolates scanner IDs and ignores futur
   ledger.close();
 });
 
+test('accepted clock skew cannot close a window ahead of receipt time', () => {
+  const ledger = new Ledger(':memory:', 'hold');
+  const receipts = ledger.append([
+    scan('early', '20:01', '20:01'),
+    scan('fast-clock', '20:08', '20:03'),
+    scan('open-window', '20:04', '20:04'),
+    scan('fast-clock', '20:08', '20:05'),
+    scan('closes-window', '20:04', '20:05'),
+    scan('clock-regression', '20:05', '20:04'),
+    scan('later-count', '20:06', '20:07'),
+  ]).receipts;
+  assert.deepEqual(receipts.map(({outcome}) => outcome), ['counted', 'counted', 'out of order', 'duplicate', 'out of order', 'out of order', 'out of order']);
+  assert.deepEqual(receipts.map(({watermarkAfter}) => watermarkAfter), [
+    at('20:00'), at('20:03'), at('20:04'), at('20:04'), at('20:05'), at('20:05'), at('20:07'),
+  ]);
+  assert.equal(ledger.view(4, {focus: Date.parse(at('20:00'))}).selected.phase, 'open');
+  assert.equal(ledger.view(5, {focus: Date.parse(at('20:00'))}).selected.phase, 'closed');
+  compareEveryPrefix(ledger);
+  ledger.close();
+});
+
 test('independent reference checks shuffled reconnect receipts under both policies', () => {
   const base = Date.parse(at('20:00'));
   const utc = (minutes) => new Date(base + minutes * 60_000).toISOString();
@@ -156,5 +177,17 @@ test('window and revision pagination preserves the requested replay prefix', () 
   assert.ok(back.selected.history.every((item) => item.seq <= 55));
   assert.deepEqual(recent.audit.map(({seq}) => seq), Array.from({length: 40}, (_, index) => 71 - index));
   assert.equal(ledger.view(undefined, {auditBefore: recent.olderAudit}).audit[0].seq, 31);
+  ledger.close();
+});
+
+test('the receipt cap holds for duplicate retries and preserves the preceding hash', () => {
+  const ledger = new Ledger(':memory:');
+  const event = scan('repeated', '20:01', '20:02');
+  const {hash} = ledger.append(Array(MAX_RECEIPTS - 1).fill(event));
+  assert.throws(() => ledger.append([event, event]), /reached 10,000 receipts/);
+  assert.equal(ledger.view().hash, hash);
+  assert.equal(ledger.append([event]).head, MAX_RECEIPTS);
+  assert.throws(() => ledger.append([event]), /reached 10,000 receipts/);
+  assert.equal(ledger.view().selected.entries, 1);
   ledger.close();
 });
