@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Track venue scan receipts, window revisions, and replay positions.">
+  <title>Gategrain · Gate scan audit</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to console</a>
+  <header class="topbar">
+    <div class="shell topbar-content">
+      <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>Gategrain</a>
+      <div class="connection"><span class="indicator"></span><span id="connection">Connecting</span></div>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <section class="heading" aria-labelledby="title">
+      <div>
+        <h1 id="title">Gate scan audit</h1>
+        <p>Follow venue scans from arrival to corrected window totals.</p>
+      </div>
+      <div class="actions">
+        <button id="open-watermark" type="button">Advance watermark</button>
+        <button id="open-import" class="primary" type="button">Ingest scans</button>
+      </div>
+    </section>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <section class="welcome" id="welcome" hidden aria-label="Practice workspace">
+      <div>
+        <h2>Trace a gate outage</h2>
+        <p>Load 14 synthetic receipts from a night when the east gate went offline. Follow the resend, the closed-window revisions, and the supervisor’s corrections.</p>
+      </div>
+      <button id="run-demo" type="button">Load practice receipts</button>
+    </section>
+
+    <section class="strip" aria-label="Ledger metrics">
+      <dl class="metrics">
+        <div><dt>Watermark <span class="utc">UTC</span></dt><dd id="watermark-value">—</dd><dd class="metric-detail" id="watermark-detail">No event times observed</dd></div>
+        <div><dt>Latest receipt <span class="utc">UTC</span></dt><dd id="processing-value">—</dd><dd class="metric-detail" id="processing-detail">Waiting for a scan</dd></div>
+        <div><dt>Late event policy</dt><dd id="policy-value">—</dd><dd class="metric-detail" id="policy-detail">Loading workspace policy</dd></div>
+      </dl>
+    </section>
+
+    <section class="replay" aria-labelledby="replay-title">
+      <div><h2 id="replay-title">Ledger position</h2><p id="replay-status">Following live receipts</p></div>
+      <div class="scrubber">
+        <span aria-hidden="true">0</span>
+        <input id="replay-range" type="range" aria-label="Replay through receipt" min="0" max="0" value="0">
+        <span id="replay-max" aria-hidden="true">0</span>
+      </div>
+      <div class="replay-actions"><button id="previous" type="button" aria-label="Previous receipt">−1</button><button id="next" type="button" aria-label="Next receipt">+1</button><button id="live" type="button">Follow live</button></div>
+    </section>
+
+    <section class="windows-panel" aria-labelledby="windows-title">
+      <div class="panel-heading"><div><h2 id="windows-title">Event-time windows</h2><p>Five-minute UTC intervals showing entries less exits.</p></div><div class="pager"><button id="newest-windows" hidden>Newest</button><button id="older-windows" hidden>Older windows</button></div></div>
+      <div id="windows" class="windows"></div>
+    </section>
+
+    <div class="detail-grid">
+      <section class="panel window-detail" aria-labelledby="history-title">
+        <div class="panel-heading"><div><h2 id="history-title">Window revisions</h2><p id="history-description">Select a window to view its changes.</p></div><span id="history-phase"></span></div>
+        <div id="history" class="history"></div>
+        <div class="pager panel-footer"><button id="newest-history" hidden>Newest</button><button id="older-history" hidden>Older revisions</button></div>
+      </section>
+      <section class="panel audit-panel" aria-labelledby="audit-title">
+        <div class="panel-heading"><div><h2 id="audit-title">Receipt log</h2><p>Event time comes from the scanner. Receipt time comes from this ledger.</p></div><a id="export" class="button" href="/api/export">Export JSON</a></div>
+        <div class="table-scroll" tabindex="0" aria-label="Receipts and timestamp decisions">
+          <table>
+            <thead><tr><th scope="col">Receipt</th><th scope="col">Scan</th><th scope="col">Event UTC</th><th scope="col">Received UTC</th><th scope="col">Outcome</th></tr></thead>
+            <tbody id="audit"></tbody>
+          </table>
+        </div>
+        <div class="pager panel-footer"><button id="newest-audit" hidden>Newest</button><button id="older-audit" hidden>Older receipts</button></div>
+      </section>
+    </div>
+    <footer class="footer"><span id="head-hash">Awaiting ledger verification</span><span>All times in UTC</span></footer>
+  </main>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <h2 id="import-title">Ingest scans</h2>
+      <p>Paste a JSON array or one scan per line. A batch accepts up to 200 scans.</p>
+      <label for="scan-json">Scan payload</label>
+      <textarea id="scan-json" rows="9" required spellcheck="false" placeholder='[{"id":"E-410","gate":"east","ticket":"T-501","direction":"entry","eventAt":"2026-06-20T20:05:30.000Z"}]'></textarea>
+      <label class="file-picker">Open a JSON or NDJSON file<input id="scan-file" type="file" accept=".json,.ndjson,.jsonl,application/json"></label>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-cancel>Cancel</button><button class="primary" type="submit">Ingest batch</button></div>
+    </form>
+  </dialog>
+  <dialog id="watermark-dialog" aria-labelledby="watermark-title">
+    <form id="watermark-form">
+      <h2 id="watermark-title">Advance watermark</h2>
+      <p>Windows ending at or before this timestamp close. Sealed windows send late scans to review.</p>
+      <label for="watermark-at">New timestamp (UTC)</label>
+      <input id="watermark-at" type="text" required placeholder="2026-06-20T20:17:00.000Z">
+      <label for="watermark-reason">Reason</label>
+      <input id="watermark-reason" type="text" required maxlength="180" placeholder="Gate leads confirmed their uploads">
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-cancel>Cancel</button><button class="primary" type="submit">Advance</button></div>
+    </form>
+  </dialog>
+  <dialog id="correction-dialog" aria-labelledby="correction-title">
+    <form id="correction-form">
+      <h2 id="correction-title">Correct a scan</h2>
+      <p id="correction-description"></p>
+      <label for="correction-reason">Reason</label>
+      <input id="correction-reason" type="text" required maxlength="180">
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-cancel>Cancel</button><button id="correction-submit" class="primary" type="submit">Record correction</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

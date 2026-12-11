@@ -1,0 +1,49 @@
+name: Verify release
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node and packed startup
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - run: npm test
+      - name: Start the packed app without dependencies
+        shell: bash
+        run: |
+          output="$(mktemp -d)"
+          npm pack --pack-destination "$output"
+          tar -xf "$output/gategrain-0.1.0.tgz" -C "$output"
+          GATEGRAIN_WORKSPACE="$output/state" node "$output/package/server.js" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 7 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:8084/api/view > "$output/view.json"
+          node -e 'const data=require(process.argv[1]); if(data.seq !== 0 || data.config.version !== 1) process.exit(1)' "$output/view.json"
+          curl --fail --silent --show-error http://127.0.0.1:8084/ | grep -F 'Gate scan audit'
+
+  browser:
+    name: Chrome desktop and narrow
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: gategrain-browser-evidence
+          path: test-results/

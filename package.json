@@ -1,0 +1,15 @@
+{
+  "name": "gategrain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Event-time audit console for offline venue scanners",
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {"@playwright/test": "1.66.0"},
+  "files": ["server.js", "lib/", "public/", "docs/"]
+}
