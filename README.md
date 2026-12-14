@@ -10,10 +10,9 @@ Gategrain audits ticket scans arriving at a venue from scanners that may go offl
 
 Requires Node.js 24 or newer on macOS or Linux. The app uses Node’s built-in SQLite and has no runtime packages to install.
 
-Sign in to GitHub CLI with an account that has access to the private repository.
 
 ```sh
-gh repo clone cruxaro/gategrain
+git clone https://github.com/cruxaro/gategrain.git
 cd gategrain
 npm start
 ```
